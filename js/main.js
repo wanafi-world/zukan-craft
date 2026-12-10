@@ -1,10 +1,10 @@
 // ずかんクラフト — 土台（歩く・こわす・おく・クラフト・セーブ）
 import * as THREE from '../lib/three.module.min.js';
-import { B, BLOCKS, makeAtlas, tileIcon } from './blocks.js?v=20261210-0956';
-import { World, WATER_LV } from './world.js?v=20261210-0956';
-import { Player, raycast } from './player.js?v=20261210-0956';
-import { Save } from './save.js?v=20261210-0956';
-import { Cloud } from './cloud.js?v=20261210-0956';
+import { B, BLOCKS, makeAtlas, tileIcon } from './blocks.js?v=20261210-1005';
+import { World, WATER_LV } from './world.js?v=20261210-1005';
+import { Player, raycast } from './player.js?v=20261210-1005';
+import { Save } from './save.js?v=20261210-1005';
+import { Cloud } from './cloud.js?v=20261210-1005';
 
 const $ = id => document.getElementById(id);
 
@@ -259,22 +259,58 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
   document.querySelectorAll('.tabBody').forEach(b => b.classList.toggle('hidden', b.id !== 'tab-' + t.dataset.tab));
 }));
+// アイテムの説明（図鑑ほど詳しくはなく、使い方と手に入れ方）
+const INFO = {
+  [B.GRASS]: ['草におおわれた地面。こわすと土になる。', '草地'],
+  [B.DIRT]: ['ふつうの土。草花を植えられる。', '草地・雑木林の地面の下'],
+  [B.STONE]: ['花こう岩。白い石英、黒い雲母、うすい色の長石のつぶでできている。', '地面の深いところ・高い丘'],
+  [B.SAND]: ['細かい岩のつぶ。とかすとガラスになる。', '水辺・浜'],
+  [B.LOG]: ['クヌギの幹。樹皮にたての深い割れ目がある。夏の夜は樹液に虫が集まる。', '雑木林'],
+  [B.LEAVES]: ['クヌギの葉。ふちがのこぎりの歯のようにギザギザしている。', '雑木林'],
+  [B.PLANKS]: ['丸太を割って作った板。建物や道具の材料。', 'クラフト'],
+  [B.GRAVEL]: ['川に流されて丸くなった小石。', '小川の底'],
+  [B.HUMUS]: ['落ち葉がくさってできた、やわらかい土。ヤマトカブトムシの幼虫のすみか。', '雑木林'],
+  [B.MUD]: ['水をたっぷりふくんだ田んぼの泥。', '田んぼ'],
+  [B.COBBLE]: ['石を積んだ石垣。すき間にトカゲやクモがすむ。', 'クラフト'],
+  [B.CLAY]: ['きめの細かいねばる土。焼くとれんがになる。', '田んぼの泥の下'],
+  [B.BRICK]: ['粘土を焼いて作ったれんが。', 'クラフト'],
+  [B.GLASS]: ['砂をとかして作ったガラス。虫眼鏡のレンズにも使う。', 'クラフト'],
+  [B.TALLGRASS]: ['チガヤなどの細長い葉の草むら。バッタのかくれ場所。', '草地'],
+  [B.TANPOPO]: ['関東地方などにもとからある在来のタンポポ。花の下のがく（総苞）が反り返らない。', '草地（春）'],
+  [B.SUSUKI]: ['秋に銀色の穂を出すイネ科の草。トノサマバッタがよく食べる。', '草地'],
+  100: ['のぞくと4倍に大きく見える。小さな虫や花のつくりを調べるのに使う。', 'クラフト'],
+};
+let craftSel = 0, bagSel = null;
+const tileHTML = (id, extra, on, data) => `<button class="itile ${on ? 'sel' : ''} ${extra || ''}" ${data}><span class="ic">${iconHTML(id)}</span><span class="nm">${itemName(id)}</span></button>`;
+function detailHead(id) { return `<div class="dHead"><span class="bigIc">${iconHTML(id)}</span><div><h2>${itemName(id)}</h2><div class="small">${INFO[id] ? '見つかる所：' + INFO[id][1] : ''}</div></div></div><p>${INFO[id] ? INFO[id][0] : ''}</p>`; }
+function canCraft(r, times = 1) { return Object.entries(r.need).every(([id, n]) => (inv[id] || 0) >= n * times); }
 function renderCraft() {
-  $('tab-craft').innerHTML = RECIPES.map((r, i) => {
-    const can = Object.entries(r.need).every(([id, n]) => (inv[id] || 0) >= n);
-    const need = Object.entries(r.need).map(([id, n]) => `<span class="${(inv[id] || 0) >= n ? '' : 'lack'}">${itemName(+id)} ×${n}（${inv[id] || 0}）</span>`).join('　');
-    return `<div class="recipe"><div class="ico">${iconHTML(r.out)}</div><div class="txt"><b>${itemName(r.out)} ×${r.n}</b><div class="need">${need}</div><div class="small">${r.note}</div></div>
-      <button class="btn" data-r="${i}" ${can ? '' : 'disabled'}>つくる</button></div>`;
-  }).join('');
-  $('tab-craft').querySelectorAll('button[data-r]').forEach(b => b.addEventListener('click', () => {
-    const r = RECIPES[+b.dataset.r];
-    for (const [id, n] of Object.entries(r.need)) addItem(+id, -n);
-    addItem(r.out, r.n); toast(itemName(r.out) + ' ができた！'); renderCraft(); renderBag();
-  }));
+  const grid = RECIPES.map((r, i) => tileHTML(r.out, canCraft(r) ? '' : 'dim', i === craftSel, `data-r="${i}"`)).join('');
+  const r = RECIPES[craftSel];
+  const need = Object.entries(r.need).map(([id, n]) => `<li class="${(inv[id] || 0) >= n ? '' : 'lack'}"><span class="mi">${iconHTML(+id)}</span>${itemName(+id)} ×${n}<span class="have">もっている：${inv[id] || 0}</span></li>`).join('');
+  const max = Math.min(...Object.entries(r.need).map(([id, n]) => Math.floor((inv[id] || 0) / n)));
+  const detail = detailHead(r.out) + `<h3>材料</h3><ul class="needs">${need}</ul><p class="small">${r.note}</p>
+    <div class="row left"><button class="btn big2" id="mk1" ${max >= 1 ? '' : 'disabled'}>🛠️ ${r.n}こ つくる</button>${max >= 2 ? `<button class="btn" id="mkAll">まとめて ${r.n * max}こ</button>` : ''}</div>`;
+  $('tab-craft').innerHTML = `<div class="split"><div class="grid">${grid}</div><div class="detail">${detail}</div></div>`;
+  $('tab-craft').querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => { craftSel = +b.dataset.r; renderCraft(); }));
+  const make = t => { for (const [id, n] of Object.entries(r.need)) addItem(+id, -n * t); addItem(r.out, r.n * t); toast(itemName(r.out) + ' が ' + r.n * t + 'こ できた！'); renderCraft(); renderBag(); };
+  $('mk1')?.addEventListener('click', () => make(1));
+  $('mkAll')?.addEventListener('click', () => make(max));
 }
 function renderBag() {
   const ids = order.filter(id => inv[id] > 0);
-  $('tab-bag').innerHTML = ids.length ? '<div class="bagGrid">' + ids.map(id => `<div class="bagItem">${TOOLS[id] ? '<span style="font-size:30px">' + TOOLS[id].emoji + '</span>' : iconHTML(id)}<div><b>${itemName(id)}</b><br>×${inv[id]}</div></div>`).join('') + '</div>' : '<p>まだ何も持っていません。</p>';
+  if (!ids.length) { $('tab-bag').innerHTML = '<p>まだ何も持っていません。</p>'; return; }
+  if (!ids.includes(bagSel)) bagSel = ids[0];
+  const grid = ids.map(id => tileHTML(id, '', id === bagSel, `data-id="${id}"`).replace('</button>', `<span class="cnt">${inv[id]}</span></button>`)).join('');
+  const inHot = hotItems().includes(bagSel);
+  const detail = detailHead(bagSel) + `<p><b>もっている数：${inv[bagSel]}</b></p>
+    <div class="row left"><button class="btn big2" id="toHand">✋ 手に持つ</button></div><p class="small">${inHot ? '下の列に入っています。' : '「手に持つ」で下の列の先頭に入ります。'}</p>`;
+  $('tab-bag').innerHTML = `<div class="split"><div class="grid">${grid}</div><div class="detail">${detail}</div></div>`;
+  $('tab-bag').querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => { bagSel = +b.dataset.id; renderBag(); }));
+  $('toHand').addEventListener('click', () => {
+    order = [bagSel, ...order.filter(x => x !== bagSel)]; selected = 1; renderHotbar(); persist();
+    $('menu').classList.remove('show'); toast(itemName(bagSel) + ' を手に持った');
+  });
 }
 
 // ---------- 気温と湿度（いまは里山の目安。季節・天気はあとで） ----------

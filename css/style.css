@@ -70,3 +70,32 @@ input[type=text] { -webkit-user-select: text; user-select: text; touch-action: a
 /* ボタンは視点エリアより上に */
 #stickZone, #lookZone { z-index: 1; }
 #menuBtn, #hotbar, #rightBtns, #climate, #toast { z-index: 5; }
+
+/* メニューは全画面。左にアイコンの一覧、右に選んだものの説明 */
+#menu { background: #f7f0de; }
+#menu .panel { width: 100vw; height: 100vh; max-height: none; border: none; border-radius: 0; box-shadow: none; display: flex; flex-direction: column;
+  padding: calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
+#menu .tabBody { flex: 1; min-height: 0; overflow: auto; }
+.split { display: flex; gap: 14px; height: 100%; }
+.split .grid { flex: 1.7; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; align-content: start; padding: 2px; }
+.split .detail { flex: 1; overflow: auto; background: #fffaf0; border: 3px solid #d8c9a6; border-radius: 18px; padding: 14px 16px; }
+.itile { position: relative; height: 96px; border-radius: 14px; border: 3px solid #e2d4b2; background: #fffaf0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 4px; padding: 4px; font-family: inherit; color: #2b2418; }
+.itile .ic { font-size: 34px; line-height: 1; height: 44px; display: flex; align-items: center; }
+.itile .ic img { width: 44px; height: 44px; image-rendering: pixelated; border-radius: 4px; }
+.itile .nm { font-size: 12px; font-weight: 700; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.itile .cnt { position: absolute; right: 6px; top: 4px; font-size: 14px; font-weight: 800; background: #5b4a2e; color: #fff; border-radius: 10px; padding: 0 6px; }
+.itile.sel { border-color: #5b8a2e; background: #eaf5d6; box-shadow: 0 0 0 2px #5b8a2e inset; }
+.itile.dim { opacity: .45; }
+.dHead { display: flex; gap: 14px; align-items: center; }
+.dHead h2 { margin: 0; font-size: 26px; }
+.bigIc { width: 84px; height: 84px; border-radius: 16px; background: #efe4c8; display: flex; align-items: center; justify-content: center; font-size: 54px; flex: none; }
+.bigIc img { width: 72px; height: 72px; image-rendering: pixelated; }
+.detail h3 { margin: 14px 0 6px; font-size: 18px; }
+.needs { list-style: none; padding: 0; margin: 0; }
+.needs li { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-weight: 700; }
+.needs li.lack { color: #c0392b; }
+.needs .mi { font-size: 22px; } .needs .mi img { width: 28px; height: 28px; image-rendering: pixelated; }
+.needs .have { margin-left: auto; font-weight: 400; font-size: 14px; color: #6a5a3a; }
+.row.left { justify-content: flex-start; }
+.btn.big2 { font-size: 22px; padding: 12px 22px; background: #a7d46a; }
