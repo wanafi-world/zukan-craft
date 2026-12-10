@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ずかんクラフト 生き物の見本</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#e9e4d6;font-family:-apple-system,"Hiragino Sans",sans-serif;touch-action:none}
+#v{position:fixed;inset:0;width:100%;height:100%}
+#bar{position:fixed;left:10px;top:10px;display:flex;gap:8px;flex-wrap:wrap}
+#bar button{font-size:18px;padding:8px 14px;border-radius:12px;border:3px solid #5b4a2e;background:#fff8e6;font-weight:700}
+#bar button.on{background:#a7d46a}
+#cap{position:fixed;left:10px;bottom:10px;background:rgba(255,250,240,.9);padding:8px 14px;border-radius:12px;font-size:16px}
+</style></head><body>
+<canvas id="v"></canvas>
+<div id="bar"></div>
+<div id="cap"></div>
+<script type="module">
+import * as THREE from './lib/three.module.min.js';
+import { SPECIES } from './js/creatures.js';
+const cv = document.getElementById('v');
+const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+r.shadowMap.enabled = true;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xe9e4d6);
+scene.add(new THREE.HemisphereLight(0xf4f7ff, 0x8a7a5a, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(0.06, 0.12, 0.08); sun.castShadow = true;
+sun.shadow.camera.left = sun.shadow.camera.bottom = -0.08; sun.shadow.camera.right = sun.shadow.camera.top = 0.08; sun.shadow.camera.near = 0.01; sun.shadow.camera.far = 0.5; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0002;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xfff2dd, 0.8); fill.position.set(-0.1, 0.05, -0.05); scene.add(fill);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(0.3, 64), new THREE.MeshStandardMaterial({ color: 0xd8d0bb, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const cam = new THREE.PerspectiveCamera(35, 1, 0.002, 5);
+let cur = null, key = new URLSearchParams(location.search).get('s') || 'monshiro';
+let yaw = parseFloat(new URLSearchParams(location.search).get('yaw') || '0.7'), pitch = parseFloat(new URLSearchParams(location.search).get('pitch') || '0.45'), dist = 0.12;
+function show(k) {
+  key = k; if (cur) scene.remove(cur);
+  const sp = SPECIES[k];
+  cur = sp.make({ perched: new URLSearchParams(location.search).get('pose') === 'perched' });
+  cur.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
+  scene.add(cur);
+  const box = new THREE.Box3().setFromObject(cur); const size = box.getSize(new THREE.Vector3());
+  if (k === 'monshiro') cur.position.y = 0.012;
+  dist = Math.max(size.x, size.z, size.y) * 2.4;
+  document.getElementById('cap').innerHTML = `<b>${sp.name}</b> <i>${sp.sci}</i>　実寸：${(Math.max(size.x, size.z) * 1000).toFixed(0)}mm`;
+  document.querySelectorAll('#bar button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+}
+document.getElementById('bar').innerHTML = Object.entries(SPECIES).map(([k, s]) => `<button data-k="${k}">${s.name}</button>`).join('');
+document.querySelectorAll('#bar button').forEach(b => b.onclick = () => show(b.dataset.k));
+show(key);
+let drag = null;
+cv.addEventListener('pointerdown', e => drag = { x: e.clientX, y: e.clientY });
+addEventListener('pointermove', e => { if (!drag) return; yaw -= (e.clientX - drag.x) * 0.01; pitch = Math.max(-0.2, Math.min(1.4, pitch + (e.clientY - drag.y) * 0.01)); drag = { x: e.clientX, y: e.clientY }; });
+addEventListener('pointerup', () => drag = null);
+cv.addEventListener('wheel', e => { dist *= 1 + e.deltaY * 0.001; });
+function resize() { r.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+let last = performance.now();
+window.__freeze = false;
+(function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = (now - last) / 1000; last = now;
+  if (cur && !window.__freeze) cur.userData.animate(dt);
+  const tgt = new THREE.Box3().setFromObject(cur).getCenter(new THREE.Vector3());
+  cam.position.set(tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist, tgt.y + Math.sin(pitch) * dist, tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
+  cam.lookAt(tgt);
+  r.render(scene, cam);
+})(last);
+window.__show = show; window.__set = (y, p, d) => { yaw = y; pitch = p; if (d) dist = d; };
+</script></body></html>
