@@ -56,8 +56,8 @@ function noiseFill(ctx, w, h, alpha, rgb, n = 4000, size = 1.5) {
 
 // ---------- モンシロチョウ ----------
 // 翅の輪郭（x：体から外へ, z：前が＋）。前翅長 約25mm
-const FORE = [[1, 3.2], [6, 5.6], [13, 6.6], [20, 5.2], [24.5, 1.8], [25.2, -1.5], [23.5, -6.5], [20.5, -11], [16.5, -13.8], [11, -11.5], [5, -6.5], [1.2, -1.2]];
-const HIND = [[1, 0], [6, -2.2], [12, -5.5], [16.5, -10], [17.5, -14.5], [16, -19], [12, -22.5], [7, -23], [3.5, -19.5], [1.8, -12], [1, -3]];
+const FORE = [[0.4, 1.2], [6, 3.8], [13, 5.0], [19, 4.6], [22.8, 3.0], [24.4, 0.6], [24.2, -2.6], [22.6, -6.6], [20, -10], [17, -12.4], [12, -11], [6.5, -7.2], [2, -2.8], [0.4, -0.6]];
+const HIND = [[0.4, -0.4], [5.5, -1.0], [10.5, -2.8], [14.6, -6.0], [16.4, -9.8], [15.8, -13.8], [13, -17.2], [9, -19], [5, -18], [2.4, -13], [0.9, -6.5]];
 const WU = [0, 26], WV = [-24, 8]; // 翅の絵の範囲（mm）
 function wingShape(pts) {
   const s = new THREE.Shape();
@@ -70,10 +70,12 @@ function wingShape(pts) {
   for (let i = 0; i < pos.count; i++) {
     uv.setXY(i, (pos.getX(i) - WU[0]) / (WU[1] - WU[0]), (pos.getY(i) - WV[0]) / (WV[1] - WV[0]));
   }
-  // 平面を XZ に寝かせる（上面が +Y）
+  // 平面を XZ に寝かせる（上面が +Y、翅の前が +Z になるように）
   g.rotateX(-Math.PI / 2);
+  g.scale(1, 1, -1);
+  const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
   // 少しだけ反りをつける（本物の翅は平らではない）
-  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, 0.012 * x * x * 0.1 - 0.02 * Math.abs(z)); }
+  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i); pos.setY(i, 0.004 * x * x); } // ほんの少しだけ反る
   g.computeVertexNormals();
   return g;
 }
@@ -99,8 +101,8 @@ function pierisTexture(underside, female) {
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
     // 翅脈（付け根から放射状に、細く）
     ctx.strokeStyle = underside ? 'rgba(120,120,80,.35)' : 'rgba(140,140,130,.35)'; ctx.lineWidth = 2.2;
-    const veinsF = [[[1, 2], [12, 5.6], [22, 3.5]], [[1.5, 1], [12, 3], [24.5, 0]], [[2, 0], [13, 0.5], [24.8, -3]], [[2, -0.5], [13, -2], [23, -7]], [[2, -1], [12, -4], [20, -11]], [[2, -1], [10, -6], [16, -13.5]]];
-    const veinsH = [[[1.5, -1], [9, -4.5], [16, -11]], [[1.5, -2], [9, -8], [17, -15]], [[1.5, -3], [8, -12], [14, -21]], [[1.5, -4], [5, -14], [8, -22.5]], [[1.2, -5], [3, -14], [4, -20]]];
+    const veinsF = [[[1, 1.5], [12, 4.4], [21, 3.6]], [[1.5, 1], [12, 2.6], [24, 0]], [[2, 0], [13, 0.2], [24, -3]], [[2, -0.5], [13, -2.2], [22.5, -6.8]], [[2, -1], [12, -4.2], [19.8, -10]], [[2, -1], [10, -6], [16.5, -12.2]]];
+    const veinsH = [[[1.5, -1], [9, -3.5], [16, -9.5]], [[1.5, -2], [9, -7], [15.6, -13.6]], [[1.5, -3], [8, -10.5], [12.8, -17]], [[1.5, -4], [5, -12.5], [8.5, -18.8]], [[1.2, -5], [3, -12], [4.6, -17.8]]];
     for (const v of [...veinsF, ...veinsH]) {
       ctx.beginPath(); v.forEach(([x, z], i) => { const [px, py] = P(x, z); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke();
     }
@@ -109,7 +111,7 @@ function pierisTexture(underside, female) {
     ctx.filter = 'blur(10px)';
     ctx.fillStyle = underside ? 'rgba(222,210,110,.85)' : 'rgba(58,58,62,.92)';
     ctx.beginPath();
-    [[17, 7], [22, 6], [26.5, 2], [26, -5.5], [22.8, -7.4], [21.8, -3.5], [20.5, 1.2], [16.5, 4.3]].forEach(([x, z], i) => { const [px, py] = P(x, z); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+    [[16.5, 6.5], [21.5, 5.6], [25.5, 1.5], [25, -4.5], [22.6, -7.6], [21.6, -3.8], [20.2, 1.0], [16.2, 4.0]].forEach(([x, z], i) => { const [px, py] = P(x, z); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
     ctx.closePath(); ctx.fill();
     // 前のふち（前縁）の細い灰色
     ctx.filter = 'blur(4px)'; ctx.strokeStyle = underside ? 'rgba(200,190,100,.6)' : 'rgba(90,90,92,.7)'; ctx.lineWidth = 10;
@@ -118,9 +120,9 @@ function pierisTexture(underside, female) {
     ctx.restore();
     // 黒い紋（前翅の中ほど。直径 約3mm）
     const spot = (x, z, r, a) => { const [px, py] = P(x, z); ctx.save(); ctx.filter = 'blur(5px)'; ctx.fillStyle = `rgba(32,32,35,${a})`; ctx.beginPath(); ctx.ellipse(px, py, r, r * 0.8, 0.5, 0, 7); ctx.fill(); ctx.restore(); };
-    spot(15.2, -4.2, 52, underside ? 0.6 : 0.95);
-    if (female || underside) spot(13.6, -10.2, 44, underside ? 0.55 : 0.95);
-    if (!underside) spot(12.0, -5.0, 34, 0.85); // 後翅の前のふちの紋（前翅に隠れる所）
+    spot(14.8, -4.0, 50, underside ? 0.6 : 0.95);
+    if (female || underside) spot(13.4, -8.6, 42, underside ? 0.55 : 0.95);
+    if (!underside) spot(11.5, -3.4, 32, 0.85); // 後翅の前のふちの紋（前翅に隠れる所）
     // 鱗粉のざらつき
     noiseFill(ctx, w, h, 0.08, '120,120,110', 30000, 2);
     ctx.restore();
@@ -176,10 +178,10 @@ export function makePieris(opts = {}) {
   const foreG = wingShape(FORE), hindG = wingShape(HIND);
   const wings = [];
   for (const s of [1, -1]) {
-    const w = new THREE.Group(); w.position.set(0.6 * s, 1.1, 1.6); w.scale.x = s;
+    const w = new THREE.Group(); w.position.set(0.7 * s, 1.0, 2.2); w.scale.x = s;
     const fT = new THREE.Mesh(foreG, wingTop), fB = new THREE.Mesh(foreG, wingBot);
     const hT = new THREE.Mesh(hindG, wingTop), hB = new THREE.Mesh(hindG, wingBot);
-    hT.position.y = hB.position.y = -0.05; hT.position.z = hB.position.z = 0.6;
+    hT.position.y = hB.position.y = -0.06; hT.position.z = hB.position.z = -1.2;
     w.add(fT, fB, hT, hB); w.userData.side = s; body.add(w); wings.push(w);
   }
   root.userData = { kind: 'butterfly', wings, body, legs, t: Math.random() * 10, perched: !!opts.perched };

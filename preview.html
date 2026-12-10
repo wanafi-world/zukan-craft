@@ -64,5 +64,5 @@ window.__freeze = false;
   cam.lookAt(tgt);
   r.render(scene, cam);
 })(last);
-window.__show = show; window.__set = (y, p, d) => { yaw = y; pitch = p; if (d) dist = d; };
+window.__wing = a => { window.__freeze = true; (cur.userData.wings || []).forEach(w => w.rotation.z = w.userData.side * a); }; window.__show = show; window.__set = (y, p, d) => { yaw = y; pitch = p; if (d) dist = d; };
 </script></body></html>
