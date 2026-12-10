@@ -1,9 +1,10 @@
 // ずかんクラフト — 土台（歩く・こわす・おく・クラフト・セーブ）
 import * as THREE from '../lib/three.module.min.js';
-import { B, BLOCKS, makeAtlas, tileIcon } from './blocks.js?v=20261210-0954';
-import { World, WATER_LV } from './world.js?v=20261210-0954';
-import { Player, raycast } from './player.js?v=20261210-0954';
-import { Save } from './save.js?v=20261210-0954';
+import { B, BLOCKS, makeAtlas, tileIcon } from './blocks.js?v=20261210-0956';
+import { World, WATER_LV } from './world.js?v=20261210-0956';
+import { Player, raycast } from './player.js?v=20261210-0956';
+import { Save } from './save.js?v=20261210-0956';
+import { Cloud } from './cloud.js?v=20261210-0956';
 
 const $ = id => document.getElementById(id);
 
@@ -42,11 +43,10 @@ window.addEventListener('resize', resize); resize();
 
 const atlas = makeAtlas();
 const save = new Save('zukan');
+const cloud = new Cloud();
 const state = save.load() || { seed: Math.floor(Math.random() * 1e9), edits: [], inv: { [B.PLANKS]: 8, [B.TANPOPO]: 1 }, order: [B.PLANKS, B.TANPOPO] };
-const world = new World(state.seed, scene, atlas.tex);
-for (const [k, id] of state.edits || []) world.edits.set(k, id);
-const player = new Player(world);
-const inv = state.inv || {};
+let world = null, player = null;
+let inv = state.inv || {};
 let order = state.order || Object.keys(inv).map(Number);
 let selected = 0; // 0 = 手
 
@@ -63,8 +63,44 @@ function findSpawn() {
   }
   return { x: 0.5, z: 0.5 };
 }
-if (state.pos) { Object.assign(player.pos, state.pos); player.yaw = state.yaw || 0; player.pitch = state.pitch || 0; }
-else { const s = findSpawn(); player.pos.x = s.x; player.pos.z = s.z; player.pos.y = -1; }
+
+// ワールドを作る（クラウドの家族ワールドがあればそちらの種と変更を使う）
+function initWorld(seed, edits, pl) {
+  state.seed = seed;
+  world = new World(seed, scene, atlas.tex);
+  for (const [k, id] of edits || []) world.edits.set(k, id);
+  world.onEdit = (k, id) => cloud.putEdit(k, id);
+  player = new Player(world);
+  if (pl && pl.pos) { Object.assign(player.pos, pl.pos); player.yaw = pl.yaw || 0; player.pitch = pl.pitch || 0; }
+  else { const s = findSpawn(); player.pos.x = s.x; player.pos.z = s.z; player.pos.y = -1; }
+  window.__game = { world, player, inv, camera, cloud };
+}
+
+// ---------- いっしょに遊んでいる人の姿 ----------
+const avatars = new Map();
+function makeAvatar(name) {
+  const g = new THREE.Group();
+  const cloth = new THREE.MeshBasicMaterial({ color: 0x4f7d9a }), skin = new THREE.MeshBasicMaterial({ color: 0xe8c39e }), pants = new THREE.MeshBasicMaterial({ color: 0x5a4a3a });
+  const box = (w, h, d, m, y) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.y = y; g.add(b); return b; };
+  box(0.3, 0.72, 0.2, pants, 0.36); box(0.42, 0.55, 0.24, cloth, 1.0); box(0.26, 0.28, 0.26, skin, 1.42);
+  const hat = box(0.32, 0.08, 0.32, new THREE.MeshBasicMaterial({ color: 0xd8c08a }), 1.58);
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+  const c = cv.getContext('2d'); c.fillStyle = 'rgba(30,40,25,.7)'; c.fillRect(0, 0, 256, 64);
+  c.fillStyle = '#fff'; c.font = 'bold 38px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(name || '？', 128, 34);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false }));
+  sp.scale.set(0.8, 0.2, 1); sp.position.y = 1.85; g.add(sp);
+  scene.add(g); return g;
+}
+function updateAvatars(dt) {
+  for (const [id, o] of cloud.others) {
+    let a = avatars.get(id);
+    if (!a) { a = makeAvatar(o.n); avatars.set(id, a); a.position.set(o.x, o.y, o.z); }
+    const k = Math.min(1, dt * 8);
+    a.position.x += (o.x - a.position.x) * k; a.position.y += (o.y - a.position.y) * k; a.position.z += (o.z - a.position.z) * k;
+    a.rotation.y = o.r;
+  }
+  for (const [id, a] of avatars) if (!cloud.others.has(id)) { scene.remove(a); avatars.delete(id); }
+}
 
 // ---------- もちもの ----------
 function addItem(id, n) {
@@ -199,7 +235,24 @@ function keyMove() {
 }
 
 // ---------- メニュー（クラフト・もちもの・セーブ） ----------
-function openMenu() { $('menu').classList.add('show'); renderCraft(); renderBag(); save.renderPanel($('cloudSec')); }
+function openMenu() { $('menu').classList.add('show'); renderCraft(); renderBag(); renderSave(); }
+function renderSave() {
+  const el = $('cloudSec');
+  save.renderPanel(el);
+  const d = document.createElement('div');
+  if (cloud.on) {
+    const n = cloud.others.size;
+    d.innerHTML = `<p><b>👤 ${cloud.name}</b>　${cloud.status}</p><p class="small">いまいっしょに遊んでいる人：${n ? [...cloud.others.values()].map(o => o.n).join('、') : 'なし'}</p>
+      <div class="row"><button class="btn" id="chgPlayer">👤 プレイヤーをかえる</button><button class="btn" id="chgFam">🔑 家族のあいことばを変える</button></div>`;
+    el.prepend(d);
+    d.querySelector('#chgPlayer').onclick = () => cloud.changePlayer(flushAll);
+    d.querySelector('#chgFam').onclick = () => { if (confirm('家族のあいことばを入れなおしますか？')) cloud.changeFamily(); };
+  } else if (cloud.db) {
+    d.innerHTML = `<p class="small">${cloud.status}</p><div class="row"><button class="btn" id="chgFam">🔑 家族のあいことばを入れる</button></div>`;
+    el.prepend(d);
+    d.querySelector('#chgFam').onclick = () => cloud.changeFamily();
+  }
+}
 $('menuBtn').addEventListener('click', openMenu);
 $('menuClose').addEventListener('click', () => $('menu').classList.remove('show'));
 document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
@@ -240,9 +293,11 @@ function snapshot() {
   return { v: 1, seed: state.seed, edits: [...world.edits], inv, order,
     pos: { x: +player.pos.x.toFixed(2), y: +player.pos.y.toFixed(2), z: +player.pos.z.toFixed(2) }, yaw: +player.yaw.toFixed(3), pitch: +player.pitch.toFixed(3) };
 }
-function persist() { save.persist(snapshot()); }
-window.addEventListener('pagehide', () => save.flush(snapshot()));
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save.flush(snapshot()); });
+function playerData() { const o = snapshot(); delete o.seed; delete o.edits; return o; }
+function persist() { if (!world) return; save.persist(snapshot()); cloud.queue(playerData()); }
+async function flushAll() { if (!world) return; save.flush(snapshot()); cloud.queue(playerData()); await cloud.send(); }
+window.addEventListener('pagehide', () => flushAll());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAll(); });
 setInterval(persist, 15000);
 
 // ---------- ループ ----------
@@ -250,7 +305,9 @@ let started = false, last = performance.now(), climateT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = (now - last) / 1000; last = now;
+  if (!world) { renderer.render(scene, camera); return; }
   world.update(player.pos.x, player.pos.z, RADIUS, started ? 1 : 4);
+  updateAvatars(dt);
   if (player.pos.y < 0) {
     // 地形ができたら地面の上に立たせる
     const cx = Math.floor(player.pos.x), cz = Math.floor(player.pos.z);
@@ -268,9 +325,21 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-$('startBtn').addEventListener('click', () => {
+$('startBtn').addEventListener('click', async () => {
+  $('startBtn').disabled = true; $('startBtn').textContent = '⏳ じゅんび中…';
+  let seed = state.seed, edits = state.edits, pl = state;
+  const r = await cloud.start(state).catch(e => { console.warn(e); return null; });
+  if (r) {
+    seed = r.seed; edits = r.edits;
+    // クラウドのほうが新しければ、そのもちものと場所を使う
+    if (r.player && (r.player.savedAt || 0) > (state.savedAt || 0) + 1000) { pl = r.player; inv = r.player.inv || {}; order = r.player.order || Object.keys(inv).map(Number); }
+    if (seed !== state.seed) pl = r.player || {};
+  }
+  initWorld(seed, edits, pl);
+  if (r) { cloud.listenEdits((k, id) => { const [x, y, z] = k.split(',').map(Number); world.set(x, y, z, id, true); }); cloud.presence(() => ({ ...player.pos, yaw: player.yaw })); }
   $('title').classList.remove('show');
   $('hud').classList.remove('hidden');
-  started = true; renderHotbar(); climate();
+  started = true; renderHotbar();
+  const wait = () => { if (player.pos.y < 0) return setTimeout(wait, 200); climate(); persist(); if (cloud.on) toast('👋 ' + cloud.name + 'さん、ようこそ'); };
+  wait();
 });
-window.__game = { world, player, inv, camera };

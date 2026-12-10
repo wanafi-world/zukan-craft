@@ -1,7 +1,7 @@
 // ワールド：チャンク（16×16×64）ごとに地形を作り、見た目のメッシュを組み立てる
 import * as THREE from '../lib/three.module.min.js';
-import { B, BLOCKS, tileUV } from './blocks.js?v=20261210-0954';
-import { makeNoise, hash2 } from './noise.js?v=20261210-0954';
+import { B, BLOCKS, tileUV } from './blocks.js?v=20261210-0956';
+import { makeNoise, hash2 } from './noise.js?v=20261210-0956';
 
 export const CS = 16;      // チャンクの横幅
 export const CH = 64;      // 高さ
@@ -130,14 +130,18 @@ export class World {
     return ch.data[lx + lz * CS + y * CS * CS];
   }
 
-  set(x, y, z, id) {
+  set(x, y, z, id, remote = false) {
     if (y < 1 || y >= CH) return false;
+    const k = x + ',' + y + ',' + z;
     const cx = Math.floor(x / CS), cz = Math.floor(z / CS);
     const ch = this.chunks.get(key(cx, cz));
+    if (remote) this.edits.set(k, id);
     if (!ch) return false;
     const lx = x - cx * CS, lz = z - cz * CS;
+    if (ch.data[lx + lz * CS + y * CS * CS] === id && remote) return true;
     ch.data[lx + lz * CS + y * CS * CS] = id;
-    this.edits.set(x + ',' + y + ',' + z, id);
+    this.edits.set(k, id);
+    if (!remote && this.onEdit) this.onEdit(k, id);
     this.dirty.add(key(cx, cz));
     if (lx === 0) this.dirty.add(key(cx - 1, cz));
     if (lx === CS - 1) this.dirty.add(key(cx + 1, cz));
@@ -146,7 +150,7 @@ export class World {
     // 足場がなくなった草花は消す
     if (y + 1 < CH) {
       const above = this.get(x, y + 1, z);
-      if (BLOCKS[above]?.cross && (id === B.AIR || BLOCKS[id]?.cross)) this.set(x, y + 1, z, B.AIR);
+      if (BLOCKS[above]?.cross && (id === B.AIR || BLOCKS[id]?.cross)) this.set(x, y + 1, z, B.AIR, remote);
     }
     return true;
   }

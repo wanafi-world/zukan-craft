@@ -17,9 +17,7 @@ export class Save {
   flush(obj) { clearTimeout(this.timer); this.write(obj); }
   renderPanel(el) {
     const t = this.savedAt ? new Date(this.savedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'まだ';
-    const cloud = window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.databaseURL;
     el.innerHTML = `<p>✅ この iPad に保存ずみ（${t}）</p>
-      <p class="small">${cloud ? '☁️ クラウド保存の準備中です。' : '☁️ クラウド保存と同時プレイは、Firebase の準備ができたら使えるようになります。'}</p>
       <div class="row"><button class="btn" id="resetWorld">🗑️ 新しいワールドで始める</button></div>`;
     el.querySelector('#resetWorld').onclick = () => {
       if (confirm('いまのワールドを消して、新しいワールドを作りますか？')) { localStorage.removeItem(this.key); this.lastJson = 'x'; this.write = () => {}; location.reload(); }

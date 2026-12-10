@@ -1,5 +1,5 @@
-// Firebase の設定。新しいプロジェクトの Realtime Database の住所が決まったら入れる。
+// Firebase の設定。セーブは Realtime Database（シンガポール）を使う。
 window.FIREBASE_CONFIG = {
-  projectId: "",
-  databaseURL: ""
+  projectId: "zukan-craft",
+  databaseURL: "https://zukan-craft-default-rtdb.asia-southeast1.firebasedatabase.app"
 };
