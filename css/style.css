@@ -1,0 +1,72 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #9fc7e6; font-family: -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; color: #2b2418; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.hidden { display: none !important; }
+
+/* 画面の上の表示 */
+#hud { position: fixed; inset: 0; pointer-events: none; }
+#hud > * { pointer-events: auto; }
+#cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none !important; }
+#cross::before, #cross::after { content: ""; position: absolute; background: rgba(255,255,255,.9); box-shadow: 0 0 2px #000; }
+#cross::before { left: 10px; top: 0; width: 2px; height: 22px; }
+#cross::after { top: 10px; left: 0; height: 2px; width: 22px; }
+#climate { position: absolute; left: calc(12px + env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top)); display: flex; gap: 10px;
+  background: rgba(30,40,25,.55); color: #fff; padding: 6px 12px; border-radius: 14px; font-size: 17px; font-weight: 600; pointer-events: none !important; }
+#menuBtn { position: absolute; right: calc(14px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); }
+.round { width: 60px; height: 60px; border-radius: 50%; border: 3px solid #f3ead4; background: rgba(47,74,42,.85); font-size: 28px; }
+
+/* 移動スティック（左下）と視点エリア（右） */
+#stickZone { position: absolute; left: 0; bottom: 0; width: 40%; height: 60%; }
+#stickBase { position: absolute; width: 150px; height: 150px; border-radius: 50%; background: rgba(255,255,255,.18); border: 3px solid rgba(255,255,255,.5);
+  left: calc(40px + env(safe-area-inset-left)); bottom: 40px; }
+#stickKnob { position: absolute; left: 45px; top: 45px; width: 60px; height: 60px; border-radius: 50%; background: rgba(255,255,255,.75); }
+#lookZone { position: absolute; right: 0; top: 0; width: 60%; height: 100%; }
+
+#rightBtns { position: absolute; right: calc(16px + env(safe-area-inset-right)); bottom: 110px; display: grid; grid-template-columns: repeat(2, 86px); gap: 12px; pointer-events: none !important; }
+#rightBtns .act { pointer-events: auto; }
+.act { width: 86px; height: 86px; border-radius: 22px; border: 3px solid #f3ead4; background: rgba(47,74,42,.8); color: #fff; font-size: 30px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+.act small { font-size: 14px; font-weight: 700; margin-top: 4px; }
+.act.on, .act:active { background: rgba(140,170,70,.95); }
+
+#hotbar { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 6px;
+  background: rgba(30,40,25,.55); padding: 6px; border-radius: 16px; }
+.slot { width: 64px; height: 64px; border-radius: 12px; border: 3px solid rgba(255,255,255,.35); background: rgba(255,255,255,.1); position: relative;
+  display: flex; align-items: center; justify-content: center; font-size: 30px; color: #fff; }
+.slot img { width: 44px; height: 44px; image-rendering: pixelated; border-radius: 4px; }
+.slot.sel { border-color: #ffe27a; background: rgba(255,226,122,.25); }
+.slot .n { position: absolute; right: 4px; bottom: 1px; font-size: 15px; font-weight: 800; text-shadow: 0 0 3px #000; }
+#toast { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); background: rgba(30,40,25,.8); color: #fff; padding: 10px 20px;
+  border-radius: 14px; font-size: 20px; font-weight: 700; opacity: 0; transition: opacity .3s; pointer-events: none !important; }
+#toast.show { opacity: 1; }
+
+/* 画面いっぱいのパネル */
+.overlay { position: fixed; inset: 0; background: rgba(20,28,18,.55); display: none; align-items: center; justify-content: center; z-index: 50; }
+.overlay.show { display: flex; }
+.panel { background: #f7f0de; border: 4px solid #5b4a2e; border-radius: 22px; padding: 18px 22px; width: min(92vw, 820px); max-height: 88vh; overflow: auto;
+  box-shadow: 0 10px 30px rgba(0,0,0,.35); font-size: 18px; }
+.panel.center { text-align: center; }
+.panel h1 { margin: 6px 0 4px; font-size: 44px; letter-spacing: .05em; color: #2f4a2a; }
+.small { font-size: 14px; color: #6a5a3a; }
+.btn { font-size: 20px; padding: 10px 18px; border-radius: 14px; border: 3px solid #5b4a2e; background: #fff8e6; color: #2b2418; font-weight: 700; margin: 4px; }
+.btn.big { font-size: 28px; padding: 14px 40px; background: #a7d46a; }
+.btn:disabled { opacity: .45; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+.tabs { display: flex; gap: 6px; align-items: center; border-bottom: 3px solid #d8c9a6; padding-bottom: 8px; margin-bottom: 10px; }
+.tab { font-size: 18px; padding: 8px 14px; border-radius: 12px; border: 2px solid #b9a77f; background: #fffaf0; font-weight: 700; }
+.tab.on { background: #a7d46a; border-color: #5b4a2e; }
+.close { margin-left: auto; font-size: 24px; width: 48px; height: 48px; border-radius: 50%; border: 2px solid #5b4a2e; background: #fff; }
+.recipe { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 14px; background: #fffaf0; border: 2px solid #e2d4b2; margin-bottom: 8px; }
+.recipe .ico { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; font-size: 32px; }
+.recipe .ico img { width: 44px; height: 44px; image-rendering: pixelated; }
+.recipe .txt { flex: 1; }
+.recipe .need { font-size: 15px; color: #6a5a3a; }
+.recipe .need .lack { color: #c0392b; font-weight: 700; }
+.bagGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.bagItem { display: flex; align-items: center; gap: 8px; background: #fffaf0; border: 2px solid #e2d4b2; border-radius: 12px; padding: 6px; }
+.bagItem img { width: 36px; height: 36px; image-rendering: pixelated; }
+input[type=text] { -webkit-user-select: text; user-select: text; touch-action: auto; font-size: 20px; padding: 8px 10px; border-radius: 10px; border: 3px solid #5b4a2e; }
+/* ボタンは視点エリアより上に */
+#stickZone, #lookZone { z-index: 1; }
+#menuBtn, #hotbar, #rightBtns, #climate, #toast { z-index: 5; }

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>ずかんクラフト</title>
+<meta name="zukan-build" content="dev">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="ずかんクラフト">
+<meta name="theme-color" content="#2f4a2a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="stylesheet" href="css/style.css?v=dev">
+<script src="lib/firebase-app-compat.js"></script>
+<script src="lib/firebase-database-compat.js"></script>
+<script src="firebase-config.js?v=dev"></script>
+<script src="js/update.js?v=dev"></script>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="cross"></div>
+  <div id="climate"><span id="cTemp">--℃</span><span id="cHum">--%</span><span id="cPlace">温帯の里山</span></div>
+  <button id="menuBtn" class="round">📒</button>
+  <div id="stickZone"><div id="stickBase"><div id="stickKnob"></div></div></div>
+  <div id="lookZone"></div>
+  <div id="rightBtns">
+    <button id="btnBreak" class="act">⛏️<small>こわす</small></button>
+    <button id="btnPlace" class="act">🧱<small>おく</small></button>
+    <button id="btnJump" class="act">⬆️<small>ジャンプ</small></button>
+    <button id="btnCrouch" class="act">🔽<small>しゃがむ</small></button>
+    <button id="btnLook" class="act hidden">🔍<small>のぞく</small></button>
+  </div>
+  <div id="hotbar"></div>
+  <div id="toast"></div>
+</div>
+
+<div id="title" class="overlay show">
+  <div class="panel center">
+    <h1>ずかんクラフト</h1>
+    <p>日本の生き物を探して、育てて、図鑑を完成させよう。</p>
+    <button class="btn big" id="startBtn">▶ はじめる</button>
+    <p class="small">ためし版（土台）：歩く・ブロックをこわす・おく・クラフト・セーブ</p>
+  </div>
+</div>
+
+<div id="menu" class="overlay">
+  <div class="panel">
+    <div class="tabs">
+      <button class="tab on" data-tab="craft">🛠️ クラフト</button>
+      <button class="tab" data-tab="bag">🎒 もちもの</button>
+      <button class="tab" data-tab="save">💾 セーブ</button>
+      <button class="tab" data-tab="help">❓ あそびかた</button>
+      <button class="close" id="menuClose">✕</button>
+    </div>
+    <div class="tabBody" id="tab-craft"></div>
+    <div class="tabBody hidden" id="tab-bag"></div>
+    <div class="tabBody hidden" id="tab-save"><div id="cloudSec"></div></div>
+    <div class="tabBody hidden" id="tab-help">
+      <ul>
+        <li>左下を指でなぞると歩けます。1マスの段差は自動で上ります。</li>
+        <li>右側を指でなぞると、見る向きが変わります。</li>
+        <li>まん中の＋に合わせて「こわす」「おく」。下の列で、おくものを選びます。</li>
+        <li>「しゃがむ」と、ゆっくり歩けて、がけから落ちません。</li>
+        <li>📒 からクラフトができます。虫眼鏡を作ると「のぞく」が使えます。</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/main.js?v=dev"></script>
+</body>
+</html>
