@@ -1,9 +1,9 @@
 // ずかんクラフト — 土台（歩く・こわす・おく・クラフト・セーブ）
 import * as THREE from '../lib/three.module.min.js';
-import { B, BLOCKS, makeAtlas, tileIcon } from './blocks.js';
-import { World, WATER_LV } from './world.js';
-import { Player, raycast } from './player.js';
-import { Save } from './save.js';
+import { B, BLOCKS, makeAtlas, tileIcon } from './blocks.js?v=20261210-0954';
+import { World, WATER_LV } from './world.js?v=20261210-0954';
+import { Player, raycast } from './player.js?v=20261210-0954';
+import { Save } from './save.js?v=20261210-0954';
 
 const $ = id => document.getElementById(id);
 
