@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>ずかんクラフト</title>
-<meta name="zukan-build" content="20261210-1042">
+<meta name="zukan-build" content="20261210-1049">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -13,11 +13,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="css/style.css?v=20261210-1042">
+<link rel="stylesheet" href="css/style.css?v=20261210-1049">
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-database-compat.js"></script>
-<script src="firebase-config.js?v=20261210-1042"></script>
-<script src="js/update.js?v=20261210-1042"></script>
+<script src="firebase-config.js?v=20261210-1049"></script>
+<script src="js/update.js?v=20261210-1049"></script>
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -34,9 +34,11 @@
     <button id="btnJump" class="act">⬆️<small>ジャンプ</small></button>
     <button id="btnCrouch" class="act">🔽<small>しゃがむ</small></button>
     <button id="btnLook" class="act hidden">🔍<small>のぞく</small></button>
+    <button id="btnCatch" class="act hidden">🫳<small>つかまえる</small></button>
   </div>
   <div id="hotbar"></div>
   <div id="toast"></div>
+  <div id="creTag" class="hidden"></div>
 </div>
 
 <div id="title" class="overlay show">
@@ -51,13 +53,15 @@
 <div id="menu" class="overlay">
   <div class="panel">
     <div class="tabs">
-      <button class="tab on" data-tab="craft">🛠️ クラフト</button>
+      <button class="tab on" data-tab="zukan">📖 図鑑</button>
+      <button class="tab" data-tab="craft">🛠️ クラフト</button>
       <button class="tab" data-tab="bag">🎒 もちもの</button>
       <button class="tab" data-tab="save">💾 セーブ</button>
       <button class="tab" data-tab="help">❓ あそびかた</button>
       <button class="close" id="menuClose">✕</button>
     </div>
-    <div class="tabBody" id="tab-craft"></div>
+    <div class="tabBody" id="tab-zukan"></div>
+    <div class="tabBody hidden" id="tab-craft"></div>
     <div class="tabBody hidden" id="tab-bag"></div>
     <div class="tabBody hidden" id="tab-save"><div id="cloudSec"></div></div>
     <div class="tabBody hidden" id="tab-help">
@@ -67,11 +71,13 @@
         <li>まん中の＋に合わせて「こわす」「おく」。下の列で、おくものを選びます。</li>
         <li>「しゃがむ」と、ゆっくり歩けて、がけから落ちません。</li>
         <li>📒 からクラフトができます。虫眼鏡を作ると「のぞく」が使えます。</li>
+        <li>生き物はほんとうの大きさです。まん中の＋を生き物に合わせて、じっと見ると図鑑に記録されます。近くなら「つかまえる」もできます。</li>
+        <li>しゃがんでゆっくり近づくと、生き物が逃げにくくなります。</li>
       </ul>
     </div>
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=20261210-1042"></script>
+<script type="module" src="js/main.js?v=20261210-1049"></script>
 </body>
 </html>

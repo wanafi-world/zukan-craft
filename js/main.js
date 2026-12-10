@@ -1,10 +1,12 @@
 // ずかんクラフト — 土台（歩く・こわす・おく・クラフト・セーブ）
 import * as THREE from '../lib/three.module.min.js';
-import { B, BLOCKS, makeAtlas, tileIcon } from './blocks.js?v=20261210-1042';
-import { World, WATER_LV } from './world.js?v=20261210-1042';
-import { Player, raycast } from './player.js?v=20261210-1042';
-import { Save } from './save.js?v=20261210-1042';
-import { Cloud } from './cloud.js?v=20261210-1042';
+import { B, BLOCKS, makeAtlas, tileIcon } from './blocks.js?v=20261210-1049';
+import { World, WATER_LV } from './world.js?v=20261210-1049';
+import { Player, raycast } from './player.js?v=20261210-1049';
+import { Save } from './save.js?v=20261210-1049';
+import { Cloud } from './cloud.js?v=20261210-1049';
+import { Ecosystem } from './eco.js?v=20261210-1049';
+import { SPECIES, SPECIES_BY_ID } from './species.js?v=20261210-1049';
 
 const $ = id => document.getElementById(id);
 
@@ -22,7 +24,10 @@ const RECIPES = [
 // こわした時に手に入るもの
 const DROPS = { [B.GRASS]: B.DIRT, [B.LEAVES]: null, [B.WATER]: null };
 
-const itemName = id => TOOLS[id]?.name || BLOCKS[id]?.name || '?';
+// つかまえた生き物も、もちものとして持てる（200番から）
+const CRE = {};
+SPECIES.forEach((sp, i) => { CRE[200 + i] = sp; sp.item = 200 + i; });
+const itemName = id => TOOLS[id]?.name || CRE[id]?.name || BLOCKS[id]?.name || '?';
 
 // ---------- 3D の準備 ----------
 const canvas = $('view');
@@ -35,6 +40,9 @@ scene.background = SKY;
 const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 400);
 const RADIUS = 5; // 見える範囲（チャンク）
 scene.fog = new THREE.Fog(SKY, RADIUS * 16 * 0.55, RADIUS * 16 * 0.95);
+// 生き物を照らす光（地形は光の影響を受けない作り）
+scene.add(new THREE.HemisphereLight(0xf2f6ff, 0x6a5a3a, 1.5));
+const sunLight = new THREE.DirectionalLight(0xffffff, 2.2); sunLight.position.set(0.5, 1, 0.3); scene.add(sunLight);
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -45,7 +53,8 @@ const atlas = makeAtlas();
 const save = new Save('zukan');
 const cloud = new Cloud();
 const state = save.load() || { seed: Math.floor(Math.random() * 1e9), edits: [], inv: { [B.PLANKS]: 8, [B.TANPOPO]: 1 }, order: [B.PLANKS, B.TANPOPO] };
-let world = null, player = null;
+let world = null, player = null, eco = null;
+let zukan = state.zukan || {}; // 種ごとの記録 { found, place, seen, caught }
 let inv = state.inv || {};
 let order = state.order || Object.keys(inv).map(Number);
 let selected = 0; // 0 = 手
@@ -73,7 +82,8 @@ function initWorld(seed, edits, pl) {
   player = new Player(world);
   if (pl && pl.pos) { Object.assign(player.pos, pl.pos); player.yaw = pl.yaw || 0; player.pitch = pl.pitch || 0; }
   else { const s = findSpawn(); player.pos.x = s.x; player.pos.z = s.z; player.pos.y = -1; }
-  window.__game = { world, player, inv, camera, cloud };
+  eco = new Ecosystem(world, scene, climateAt);
+  window.__game = { world, player, inv, camera, cloud, eco, zukan, give: (id, n = 1) => { addItem(id, n); renderHotbar(); }, select: i => { selected = i; renderHotbar(); }, zoom: setZoom };
 }
 
 // ---------- いっしょに遊んでいる人の姿 ----------
@@ -109,8 +119,29 @@ function addItem(id, n) {
   if (inv[id] <= 0) { delete inv[id]; order = order.filter(x => x !== id); }
   renderHotbar(); persist();
 }
-const iconHTML = id => TOOLS[id] ? TOOLS[id].emoji : `<img src="${tileIcon(atlas.canvas, BLOCKS[id].tiles[BLOCKS[id].cross ? 0 : 1])}">`;
-function hotItems() { return order.filter(id => inv[id] > 0).slice(0, 8); }
+// 生き物の小さな写真（最初に1回だけ描く）
+const thumbs = {};
+function thumb(sp) {
+  if (thumbs[sp.id]) return thumbs[sp.id];
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  r.setSize(160, 160); r.outputColorSpace = THREE.SRGBColorSpace;
+  const sc = new THREE.Scene();
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x80705a, 1.6)); const dl = new THREE.DirectionalLight(0xffffff, 2.2); dl.position.set(1, 2, 1.5); sc.add(dl);
+  const o = sp.make({ perched: false }); sc.add(o);
+  if (sp.move === 'flyer') o.userData.wings.forEach(w => w.rotation.z = w.userData.side * 0.25);
+  const box = new THREE.Box3().setFromObject(o), c = box.getCenter(new THREE.Vector3());
+  const rad = box.getBoundingSphere(new THREE.Sphere()).radius;
+  const dist = rad / Math.sin(THREE.MathUtils.degToRad(15)) * (sp.move === 'flyer' ? 1.0 : 0.8);
+  const cam = new THREE.PerspectiveCamera(30, 1, dist * 0.05, dist * 10);
+  const dir = (sp.move === 'flyer' ? new THREE.Vector3(0.25, 1, 0.45) : new THREE.Vector3(0.55, 0.65, 0.75)).normalize();
+  cam.position.copy(c).addScaledVector(dir, dist); cam.lookAt(c);
+  r.render(sc, cam);
+  thumbs[sp.id] = r.domElement.toDataURL();
+  r.dispose(); r.forceContextLoss();
+  return thumbs[sp.id];
+}
+const iconHTML = id => TOOLS[id] ? TOOLS[id].emoji : CRE[id] ? `<img class="cre" src="${thumb(CRE[id])}">` : `<img src="${tileIcon(atlas.canvas, BLOCKS[id].tiles[BLOCKS[id].cross ? 0 : 1])}">`;
+function hotItems() { return order.filter(id => inv[id] > 0 && !CRE[id]).slice(0, 8); }
 function heldItem() { const h = hotItems(); return selected > 0 ? h[selected - 1] : undefined; }
 function renderHotbar() {
   const h = hotItems();
@@ -235,7 +266,27 @@ function keyMove() {
 }
 
 // ---------- メニュー（クラフト・もちもの・セーブ） ----------
-function openMenu() { $('menu').classList.add('show'); renderCraft(); renderBag(); renderSave(); }
+function openMenu() { $('menu').classList.add('show'); renderZukan(); renderCraft(); renderBag(); renderSave(); }
+let zukanSel = SPECIES[0].id;
+function renderZukan() {
+  const found = SPECIES.filter(sp => zukan[sp.id]).length;
+  const grid = SPECIES.map(sp => zukan[sp.id]
+    ? `<button class="itile ${sp.id === zukanSel ? 'sel' : ''}" data-z="${sp.id}"><span class="ic"><img class="cre" src="${thumb(sp)}"></span><span class="nm">${sp.name}</span></button>`
+    : `<button class="itile unk ${sp.id === zukanSel ? 'sel' : ''}" data-z="${sp.id}"><span class="ic">？</span><span class="nm">？？？</span></button>`).join('');
+  const sp = SPECIES_BY_ID[zukanSel], r = zukan[sp.id];
+  let detail;
+  if (!r) detail = `<h2>？？？</h2><p>まだ見つけていない生き物。</p><p class="small">ヒント：${sp.habitat.places.join('・')}にいるらしい。</p>`;
+  else {
+    const d = new Date(r.found);
+    detail = `<div class="dHead"><span class="bigIc"><img class="cre" src="${thumb(sp)}"></span><div><h2>${sp.name}</h2><div class="small"><i>${sp.sci}</i><br>${sp.group}</div></div></div>
+      <table class="zt"><tr><th>大きさ</th><td>${sp.size}</td></tr><tr><th>すむ所</th><td>${sp.habitat.places.join('・')}</td></tr>
+      <tr><th>食べる物</th><td>${sp.food}</td></tr><tr><th>食べられる相手</th><td>${sp.eatenBy}</td></tr><tr><th>一生</th><td>${sp.life}</td></tr></table>
+      <h3>豆知識</h3><ul>${sp.facts.map(f => '<li>' + f + '</li>').join('')}</ul>
+      <h3>観察の記録</h3><p class="small">はじめて見つけた日：${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}時${String(d.getMinutes()).padStart(2, '0')}分（${r.place}）<br>見た回数：${r.seen}　つかまえた回数：${r.caught}</p>`;
+  }
+  $('tab-zukan').innerHTML = `<p class="small" style="margin:0 0 6px">見つけた種：${found} / ${SPECIES.length}</p><div class="split" style="height:calc(100% - 28px)"><div class="grid">${grid}</div><div class="detail">${detail}</div></div>`;
+  $('tab-zukan').querySelectorAll('[data-z]').forEach(b => b.addEventListener('click', () => { zukanSel = b.dataset.z; renderZukan(); }));
+}
 function renderSave() {
   const el = $('cloudSec');
   save.renderPanel(el);
@@ -282,7 +333,8 @@ const INFO = {
 };
 let craftSel = 0, bagSel = null;
 const tileHTML = (id, extra, on, data) => `<button class="itile ${on ? 'sel' : ''} ${extra || ''}" ${data}><span class="ic">${iconHTML(id)}</span><span class="nm">${itemName(id)}</span></button>`;
-function detailHead(id) { return `<div class="dHead"><span class="bigIc">${iconHTML(id)}</span><div><h2>${itemName(id)}</h2><div class="small">${INFO[id] ? '見つかる所：' + INFO[id][1] : ''}</div></div></div><p>${INFO[id] ? INFO[id][0] : ''}</p>`; }
+function detailHead(id) {
+  if (CRE[id]) { const sp = CRE[id]; return `<div class="dHead"><span class="bigIc">${iconHTML(id)}</span><div><h2>${sp.name}</h2><div class="small"><i>${sp.sci}</i></div></div></div><p>${sp.size}。${sp.food.split('／')[0]}</p>`; } return `<div class="dHead"><span class="bigIc">${iconHTML(id)}</span><div><h2>${itemName(id)}</h2><div class="small">${INFO[id] ? '見つかる所：' + INFO[id][1] : ''}</div></div></div><p>${INFO[id] ? INFO[id][0] : ''}</p>`; }
 function canCraft(r, times = 1) { return Object.entries(r.need).every(([id, n]) => (inv[id] || 0) >= n * times); }
 function renderCraft() {
   const grid = RECIPES.map((r, i) => tileHTML(r.out, canCraft(r) ? '' : 'dim', i === craftSel, `data-r="${i}"`)).join('');
@@ -304,21 +356,27 @@ function renderBag() {
   const grid = ids.map(id => tileHTML(id, '', id === bagSel, `data-id="${id}"`).replace('</button>', `<span class="cnt">${inv[id]}</span></button>`)).join('');
   const inHot = hotItems().includes(bagSel);
   const detail = detailHead(bagSel) + `<p><b>もっている数：${inv[bagSel]}</b></p>
-    <div class="row left"><button class="btn big2" id="toHand">✋ 手に持つ</button></div><p class="small">${inHot ? '下の列に入っています。' : '「手に持つ」で下の列の先頭に入ります。'}</p>`;
+    <div class="row left">${CRE[bagSel] ? '<button class="btn big2" id="release">🌿 ここで、はなす</button>' : '<button class="btn big2" id="toHand">✋ 手に持つ</button>'}</div><p class="small">${CRE[bagSel] ? 'つかまえた生き物は、はなすとまた見られます。' : inHot ? '下の列に入っています。' : '「手に持つ」で下の列の先頭に入ります。'}</p>`;
   $('tab-bag').innerHTML = `<div class="split"><div class="grid">${grid}</div><div class="detail">${detail}</div></div>`;
   $('tab-bag').querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => { bagSel = +b.dataset.id; renderBag(); }));
-  $('toHand').addEventListener('click', () => {
+  $('release')?.addEventListener('click', () => { release(bagSel); $('menu').classList.remove('show'); });
+  $('toHand')?.addEventListener('click', () => {
     order = [bagSel, ...order.filter(x => x !== bagSel)]; selected = 1; renderHotbar(); persist();
     $('menu').classList.remove('show'); toast(itemName(bagSel) + ' を手に持った');
   });
 }
 
 // ---------- 気温と湿度（いまは里山の目安。季節・天気はあとで） ----------
-function climate() {
-  const n = world.noise.fbm(player.pos.x / 300, player.pos.z / 300, 2);
-  const t = 18 + n * 3 - Math.max(0, player.pos.y - 30) * 0.06;  // 100m上るごとに約0.6℃下がる
-  const c = world.column(Math.floor(player.pos.x), Math.floor(player.pos.z));
+function climateAt(x, y, z) {
+  const n = world.noise.fbm(x / 300, z / 300, 2);
+  const temp = 18 + n * 3 - Math.max(0, y - 30) * 0.06;  // 100m上るごとに約0.6℃下がる
+  const c = world.column(Math.floor(x), Math.floor(z));
   const hum = 62 + n * 8 + (c.forest > 0.08 ? 8 : 0) + (c.paddy || c.river ? 10 : 0);
+  return { temp, hum, c };
+}
+function placeName(c) { return c.paddy ? '田んぼ' : c.river ? '小川' : c.forest > 0.08 ? '雑木林' : '草地'; }
+function climate() {
+  const { temp: t, hum, c } = climateAt(player.pos.x, player.pos.y, player.pos.z);
   $('cTemp').textContent = '🌡️ ' + t.toFixed(1) + '℃';
   $('cHum').textContent = '💧 ' + Math.round(hum) + '%';
   $('cPlace').textContent = c.paddy ? '田んぼ' : c.river ? '小川' : c.forest > 0.08 ? '雑木林' : '草地';
@@ -326,7 +384,7 @@ function climate() {
 
 // ---------- セーブ ----------
 function snapshot() {
-  return { v: 1, seed: state.seed, edits: [...world.edits], inv, order,
+  return { v: 1, seed: state.seed, edits: [...world.edits], inv, order, zukan,
     pos: { x: +player.pos.x.toFixed(2), y: +player.pos.y.toFixed(2), z: +player.pos.z.toFixed(2) }, yaw: +player.yaw.toFixed(3), pitch: +player.pitch.toFixed(3) };
 }
 function playerData() { const o = snapshot(); delete o.seed; delete o.edits; return o; }
@@ -335,6 +393,61 @@ async function flushAll() { if (!world) return; save.flush(snapshot()); cloud.qu
 window.addEventListener('pagehide', () => flushAll());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAll(); });
 setInterval(persist, 15000);
+
+// ---------- 生き物をしらべる・つかまえる ----------
+function lookCreature() {
+  if (!eco) return null;
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  const reach = zoomed ? 12 : 4;
+  const hit = eco.pick(camera.position, dir, reach);
+  if (!hit) return null;
+  // ブロックのかげにいたら見えない
+  const b = raycast(world, camera.position.x, camera.position.y, camera.position.z, dir.x, dir.y, dir.z, hit.dist);
+  if (b && b.dist < hit.dist - 0.05 && !BLOCKS[b.id]?.cross) return null;
+  return hit;
+}
+let lookT = 0, lookId = null, curCre = null;
+function showCreatureHUD(hit, dt) {
+  curCre = hit;
+  const el = $('creTag');
+  if (!hit) { el.classList.add('hidden'); $('btnCatch').classList.add('hidden'); lookT = 0; return; }
+  const sp = hit.c.sp, rec = zukan[sp.id];
+  el.classList.remove('hidden');
+  el.textContent = rec ? sp.name + '（' + (hit.dist * 100).toFixed(0) + 'cm）' : '？？？（じっと見ると、図鑑に記録できる）';
+  $('btnCatch').classList.toggle('hidden', !(sp.catchable && hit.dist < 1.3));
+  // じっと見つづけると図鑑に記録（近くで1秒、虫眼鏡なら遠くても）
+  if (lookId !== hit.c) { lookId = hit.c; lookT = 0; }
+  if (hit.dist < 2.5 || zoomed) lookT += dt;
+  if (lookT > 1 && !rec) discover(sp, 'seen');
+}
+function discover(sp, how) {
+  const first = !zukan[sp.id];
+  const c = world.column(Math.floor(player.pos.x), Math.floor(player.pos.z));
+  if (first) zukan[sp.id] = { found: Date.now(), place: placeName(c), seen: 0, caught: 0 };
+  const r = zukan[sp.id];
+  if (how === 'seen') r.seen++; else r.caught++;
+  if (first) toast('📖 ' + sp.name + ' を図鑑に記録した！');
+  persist();
+}
+function doCatch() {
+  if (!curCre) return;
+  const c = curCre.c;
+  discover(c.sp, 'caught');
+  eco.remove(c);
+  addItem(c.sp.item, 1);
+  toast(c.sp.name + ' をつかまえた');
+}
+function release(id) {
+  const sp = CRE[id]; if (!sp || !(inv[id] > 0)) return;
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir); dir.y = 0; dir.normalize();
+  const p = new THREE.Vector3(player.pos.x + dir.x * 1.2, 0, player.pos.z + dir.z * 1.2);
+  p.y = world.surfaceY(Math.floor(p.x), Math.floor(p.z)) + (sp.move === 'flyer' ? 0.8 : 0);
+  const c = eco.add(sp, p);
+  if (sp.move === 'climber') { const t = eco.nearBlock(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z), [B.LOG], 3); if (t) { c.normal = new THREE.Vector3(1, 0, 0); c.trunk = t; c.dir = 1; c.pos.set(t[0] + 1, t[1] + 0.5, t[2] + 0.5); } else c.obj.userData.walk = false; }
+  addItem(id, -1);
+  toast(sp.name + ' をはなした');
+}
+$('btnCatch').addEventListener('pointerdown', e => { e.preventDefault(); doCatch(); });
 
 // ---------- ループ ----------
 let started = false, last = performance.now(), climateT = 0;
@@ -353,9 +466,12 @@ function frame(now) {
   camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
   const fov = zoomed ? 70 / (TOOLS[heldItem()]?.zoom || 1) : 70;
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 10); camera.near = zoomed ? 0.02 : 0.05; camera.updateProjectionMatrix(); }
-  const t = started ? target() : null;
+  if (started && eco) eco.update(dt, player);
+  const cre = started ? lookCreature() : null;
+  const t = started && !cre ? target() : null;
   hl.visible = !!t;
   if (t) hl.position.set(t.x + 0.5, t.y + 0.5, t.z + 0.5);
+  showCreatureHUD(cre, dt);
   if ((climateT -= dt) < 0) { climateT = 1; if (started) climate(); }
   renderer.render(scene, camera);
 }
@@ -368,7 +484,7 @@ $('startBtn').addEventListener('click', async () => {
   if (r) {
     seed = r.seed; edits = r.edits;
     // クラウドのほうが新しければ、そのもちものと場所を使う
-    if (r.player && (r.player.savedAt || 0) > (state.savedAt || 0) + 1000) { pl = r.player; inv = r.player.inv || {}; order = r.player.order || Object.keys(inv).map(Number); }
+    if (r.player && (r.player.savedAt || 0) > (state.savedAt || 0) + 1000) { pl = r.player; inv = r.player.inv || {}; order = r.player.order || Object.keys(inv).map(Number); zukan = r.player.zukan || zukan; }
     if (seed !== state.seed) pl = r.player || {};
   }
   initWorld(seed, edits, pl);

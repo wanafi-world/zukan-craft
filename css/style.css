@@ -99,3 +99,15 @@ input[type=text] { -webkit-user-select: text; user-select: text; touch-action: a
 .needs .have { margin-left: auto; font-weight: 400; font-size: 14px; color: #6a5a3a; }
 .row.left { justify-content: flex-start; }
 .btn.big2 { font-size: 22px; padding: 12px 22px; background: #a7d46a; }
+
+/* 生き物 */
+#creTag { position: absolute; left: 50%; top: calc(50% + 26px); transform: translateX(-50%); background: rgba(30,40,25,.72); color: #fff;
+  padding: 5px 12px; border-radius: 12px; font-size: 16px; font-weight: 700; pointer-events: none !important; z-index: 5; white-space: nowrap; }
+#btnCatch { background: rgba(160,110,40,.9); }
+img.cre { image-rendering: auto !important; object-fit: contain; }
+.itile .ic img.cre { width: 60px; height: 60px; }
+.itile .ic:has(img.cre) { height: 60px; }
+.itile.unk .ic { font-size: 34px; color: #b9a77f; font-weight: 800; }
+.zt { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 16px; }
+.zt th { text-align: left; white-space: nowrap; vertical-align: top; padding: 5px 10px 5px 0; color: #5b4a2e; }
+.zt td { padding: 5px 0; border-bottom: 1px solid #eadfc4; }

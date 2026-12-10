@@ -1,7 +1,7 @@
 // ワールド：チャンク（16×16×64）ごとに地形を作り、見た目のメッシュを組み立てる
 import * as THREE from '../lib/three.module.min.js';
-import { B, BLOCKS, tileUV } from './blocks.js?v=20261210-1042';
-import { makeNoise, hash2 } from './noise.js?v=20261210-1042';
+import { B, BLOCKS, tileUV } from './blocks.js?v=20261210-1049';
+import { makeNoise, hash2 } from './noise.js?v=20261210-1049';
 
 export const CS = 16;      // チャンクの横幅
 export const CH = 64;      // 高さ

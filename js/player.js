@@ -1,5 +1,5 @@
 // プレイヤー：実寸の体（幅0.5m・身長1.55m）、歩く・ジャンプ・1マスの段差は自動で上る
-import { BLOCKS } from './blocks.js?v=20261210-1042';
+import { BLOCKS } from './blocks.js?v=20261210-1049';
 
 export const BODY = { w: 0.5, h: 1.55, eye: 1.42 };
 
